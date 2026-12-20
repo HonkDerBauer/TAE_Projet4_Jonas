@@ -1,0 +1,13 @@
+# Baseline PD + command shaping (Project 4 classical improvement): reference rate/acceleration
+# feed-forward from a shaped guidance attitude, true-angle error scaling, inertia gain schedule.
+# Same targets as pd.yaml so the comparison isolates the improvement.
+wn_axis: [1.0, 1.4, 1.4]  # target bandwidth [rad/s]: roll (damping only), pitch, yaw
+zeta: 0.7
+shaper_tau_s: 0.3           # reference prefilter time constant [s]
+shaper_rate_max_dps: 5.0    # feed-forward rate limit [deg/s]
+shaper_accel_max_dps2: 3.0  # feed-forward accel limit [deg/s^2] (TVC authority ~11 deg/s^2)
+feedforward: true         # rate + acceleration feed-forward
+gain_schedule: true       # Kp, Kd from the inertia at the estimated mass (else wet inertia)
+inertia_model_scale: 1.0   # controller-side inertia model (robustness tests; 1 = exact)
+law:
+  _target_: gnc.control.pd_ff.build

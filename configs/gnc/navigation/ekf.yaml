@@ -1,0 +1,3 @@
+# Generic EKF placeholder; select synthetic_eskf for the assumed IMU/GNSS/radar ESKF.
+law:
+  _target_: gnc.navigation.ekf_stub.build

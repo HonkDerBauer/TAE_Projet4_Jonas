@@ -1,0 +1,23 @@
+\begin{tabular}{lccc}
+\toprule
+Metric (mean of 5 seeds) & PD baseline & PD + shaping & LQR (selected) \\
+\midrule
+Nominal RMS pointing error [deg] & 4.03 & 1.91 & 1.71 \\
+Maximum pointing error [deg] & 9.11 & 7.75 & 7.76 \\
+Maximum error after first 5 s [deg] & 9.11 & 2.35 & 2.25 \\
+Settling time, ignition step [s] & 1.70 & 1.62 & 1.78 \\
+Overshoot after settling [deg] & 3.15 & 4.27 & 3.24 \\
+Nominal RMS thrust-direction error [deg] & 4.56 & 2.78 & 2.36 \\
+Maximum gimbal deflection [deg] & 3.44 & 4.21 & 4.50 \\
+Saturation time fraction [\%] & 0.1 & 0.2 & 0.3 \\
+Control effort $J_u$ [rad$^2$s] & 0.0109 & 0.0196 & 0.0201 \\
+RMS error, gimbal rate 5 deg/s [deg] & 4.07 & 1.99 & 1.81 \\
+Saturation, gimbal rate 5 deg/s [\%] & 4.3 & 10.8 & 23.3 \\
+RMS error, deflection 2 deg [deg] & 4.40 & 2.70 & 2.23 \\
+RMS error, faster reference [deg] & 4.11 & 1.93 & 1.74 \\
+RMS error, 1.5 deg yaw misalignment [deg] & 4.35 & 2.14 & 1.73 \\
+RMS error, inertia model $-$30\,\% [deg] & 4.47 & 2.15 & 1.79 \\
+Landing miss, nominal [m] & 6.2 & 3.4 & 2.8 \\
+Touchdown speed, nominal [m/s] & 3.95 & 2.20 & 2.28 \\
+\bottomrule
+\end{tabular}

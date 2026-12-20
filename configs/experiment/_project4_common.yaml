@@ -1,0 +1,26 @@
+# @package _global_
+# Project 4 shared settings: slanted 1.5 km landing burn (scenario=p4_landing), ESKF navigation,
+# REALISTIC actuators (2nd-order gimbal servo 6 Hz, 20 deg/s rate and 8 deg deflection limits,
+# throttle lag and deep-throttle floor), ZEM/ZEV guidance as the reference generator.
+# The controller is selected with gnc/control=<pd|pd_ff|lqr>.
+defaults:
+  - override /scenario: p4_landing
+  - override /gnc/navigation: synthetic_eskf
+  - override /plant/actuator: realistic
+  - override /gnc/guidance: zemzev
+
+gnc:
+  guidance:
+    # Project 3 preset (project3_zemzev): committed t_f, 5 deg ignition cone, 3 m landing gate.
+    zemzev_tgo_mode: fixed
+    zemzev_ignition_tilt_max_deg: 5.0
+    zemzev_gate_alt_m: 3.0
+    # 1.5 m/s touchdown target (P3: 1.0): margin for the lagging, deep-throttle-limited engine
+    zemzev_touchdown_sink_mps: 1.5
+    # Guidance-control integration (Project 4): keep the attitude reference trackable.
+    zemzev_ref_slew_rate_dps: 5.0          # commanded thrust direction turns <= 5 deg/s
+    zemzev_ref_slew_accel_dps2: 3.0        # ... and <= 3 deg/s^2 (TVC authority ~11 deg/s^2)
+    zemzev_lateral_vnull_tau_s: 3.0        # endgame lateral loop 3x slower than the attitude loop
+    zemzev_terminal_lateral_tau_s: 3.0
+    zemzev_terminal_lateral_tilt_deg: 4.0
+    zemzev_terminal_lateral_cap_from_min_thrust: true  # min thrust ~ weight near the ground

@@ -1,0 +1,17 @@
+# Constant-gain LQR attitude controller (Project 4 selected controller): per-axis model
+# [integral, error, rate error, actuator accel] with a first-order actuator lag, normalized by the
+# current inertia; reference feed-forward from the shaped guidance attitude; conditional-
+# integration anti-windup at the TVC torque authority. See src/gnc/control/lqr.py.
+Q_diag: [1.0, 12.0, 2.0, 0.0]  # weights on [integral, error, rate error, actuator state]
+R: 1.0                         # weight on commanded angular acceleration
+actuator_tau_s: 0.06           # 6 Hz 2nd-order servo (~0.04 s) + one 0.02 s control period
+shaper_tau_s: 0.3
+shaper_rate_max_dps: 5.0    # feed-forward rate limit [deg/s]
+shaper_accel_max_dps2: 3.0  # feed-forward accel limit [deg/s^2] (TVC authority ~11 deg/s^2)
+integral_limit_deg: 5.0
+clip_command: false   # true: clip at the gimbal-only authority (wastes fin/RCS share)
+roll_wn: 1.0
+roll_zeta: 0.7
+inertia_model_scale: 1.0   # controller-side inertia model (robustness tests; 1 = exact)
+law:
+  _target_: gnc.control.lqr.build

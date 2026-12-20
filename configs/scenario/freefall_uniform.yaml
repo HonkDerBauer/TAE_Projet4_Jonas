@@ -1,0 +1,15 @@
+# @package _global_
+defaults:
+- _prescribed
+- _self_
+- override /environment/atmosphere: vacuum
+- override /environment/gravity: uniform
+scenario:
+  name: freefall_uniform
+  validation:
+    kind: freefall_uniform
+    position_atol_m: 1.0e-05
+    velocity_atol_mps: 1.0e-06
+    mass_atol_kg: 1.0e-08
+    attitude_atol_rad: 1.0e-08
+    angular_velocity_atol_rad_s: 1.0e-09

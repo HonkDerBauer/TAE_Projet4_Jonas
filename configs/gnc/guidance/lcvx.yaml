@@ -1,0 +1,60 @@
+# Single-phase LCvx powered-descent guidance (lossless convexification, vacuum plan).
+powered_descent_method: lcvx # label (logged in replay)
+law:
+  _target_: gnc.guidance.convex.build_lcvx
+
+# Aero-descent steering (engine-off coast).
+aero_steer_gain: 0.0
+aero_tilt_max_deg: 10.0
+
+# Convex powered-descent solve.
+convex_solver: CLARABEL # LCvx SOCP backend (QOCO available for comparison runs)
+convex_nodes: 20        # fixed N (free-tf mode)
+convex_dt: null         # null => fixed-N grid (dt = tf_go/N); 0.5 => fixed-dt integer-N
+convex_nodes_max: 120   # N cap for the fixed-dt search
+convex_target_ned: [0.0, 0.0, 0.0]
+convex_drag_cd: 1.0     # plan-side drag coefficient (plant tables stay the truth model); 0 disables
+
+# Plan constraints.
+attitude_tilt_max_deg: 15.0          # thrust-pointing cone == attitude/tracking cap (gimbal is torque only)
+convex_glideslope_deg: 20.0          # approach cone from horizontal about the target
+convex_thrust_rate_max_nps: 981000.0 # thrust-MAGNITUDE rate cap [N/s] (throttle_rate_max x thrust_vac); null = off
+convex_slew_rate_max_mps3: null      # u-vector rate SOC ||u_{k+1}-u_k||<=rate*dt; null = off
+
+# Touchdown-time policy.
+convex_replan: false                   # solve once at ignition; track the committed plan
+convex_ignition_defer_s: null          # free-tf only: null = ignite at the first feasible tick; e.g. 1.5 = latest feasible
+convex_ignition_defer_margin: 0.15     # deferral check AND committed plan use (1 - margin) * T_max (headroom)
+convex_ignition_defer_tilt_deg: null   # deferral-check tilt cone (e.g. 5): diverts ignite earlier; null = plan cone
+convex_touchdown_time_s: null           # optional terminal epoch from simulation start; null = free time
+convex_tf_min_s: 0.5                 # free-tf search lower bound [s]
+convex_tf_freeze_s: 2.0              # tf_go below this: fly out the committed plan
+convex_tf_search_iters: 8            # free-tf line-search iterations
+convex_reanchor_min_alt_m: 20.0      # below this alt: re-anchoring off (avoids hover loops)
+convex_tf_search_grid_fallback: true # scan a coarse tf grid if the line search fails
+
+# Terminal boundary.
+convex_terminal_slack: false      # hard terminal; no slack relaxation
+convex_terminal_vz_max_mps: null  # exact v[N]=0; a positive value enables a sink-speed window
+convex_terminal_upright: true     # w_xy[N]=0: final node may not tilt
+convex_gate_alt_m: null           # landing gate (gnc/guidance/terminal.py): null = plan ends at rest on the pad, engine off at t_f
+convex_touchdown_sink_mps: 1.0    # touchdown sink speed of the post-gate minimum-thrust profile
+convex_terminal_pos_weight: 100.0 # exact-penalty W (slack mode only)
+convex_terminal_vel_weight: 100.0
+
+# Tracking + engine cutoff. Gains accept a scalar or N/E/D vector [s^-2, s^-1].
+convex_tracking_k_r: 1.0
+convex_tracking_k_v: 4.0
+landing_cutoff_impact_mps: 0.0 # disabled: the planned terminal state is not rescued by early cutoff
+
+# SOCP variable scales (conditioning; W=100 above is calibrated in these units).
+convex_scale_pos: 1000.0
+convex_scale_vel: 100.0
+convex_scale_accel: 40.0
+# Guidance-control integration (Project 4; null/defaults = Project 3 behaviour):
+convex_ref_slew_rate_dps: null     # max turn rate of the commanded thrust direction [deg/s]
+convex_ref_slew_accel_dps2: null   # max turn acceleration [deg/s^2]
+convex_terminal_lateral_tau_s: 1.0 # gate terminal law: lateral velocity-nulling time constant [s]
+convex_terminal_lateral_tilt_deg: 8.0 # gate terminal law: lateral tilt cap [deg]
+convex_terminal_lateral_cap_from_min_thrust: false # cap lateral accel from max(a_up, rho_min/m)
+convex_terminal_stop_alt_m: null # engine cut only below this altitude [m] (null: on any stop)

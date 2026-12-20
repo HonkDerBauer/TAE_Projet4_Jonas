@@ -1,0 +1,286 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.8in,headheight=13pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage[section]{placeins}
+\usepackage{xcolor}
+\usepackage{siunitx}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!55!black,
+  pdftitle={Attitude and Thrust-Direction Control of a Reusable Launch Vehicle: Project 4},
+  pdfauthor={Jonas}}
+\sisetup{group-separator={,},group-minimum-digits=4,group-digits=integer}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\reportfigure}[4][\textwidth]{%
+  \begin{figure}[!htbp]\centering
+  \includegraphics[width=#1,keepaspectratio]{report_assets/#2.pdf}
+  \caption{#3}\label{#4}\end{figure}}
+\pagestyle{fancy}\fancyhf{}
+\lhead{RLV GNC --- Project 4: Control}\rhead{\thepage}
+
+\begin{document}
+\begin{center}
+{\Large\bfseries Attitude and Thrust-Direction Control of a Reusable Launch Vehicle\par}
+\vspace{2pt}
+{\large Project 4 --- Control and Integrated GNC\par}
+\vspace{2pt}
+Guidance, Navigation, and Control System for Reusable Launch Vehicles (M2795.007800)\quad$\cdot$\quad
+Jonas\quad$\cdot$\quad December 2026
+\end{center}
+
+\noindent\textbf{Abstract.}
+An attitude/thrust-direction controller for the landing burn of a Falcon~9-class first stage is
+designed and evaluated in the 6-DOF simulator (Project~2) with ESKF navigation and realistic
+gimbal, throttle and fin actuators, tracking the ZEM/ZEV reference of Project~3. The baseline
+PD controller lags the moving reference by about \SI{3}{\degree} because the guidance supplies no
+reference rate and its error is scaled by half the rotation angle. Two controllers are added: the
+PD with command shaping (rate- and acceleration-limited reference prefilter with feed-forward,
+true-angle error, inertia gain scheduling) and a constant-gain LQR on a linearized per-axis model
+with integral action, a first-order actuator model and conditional-integration anti-windup.
+Integrating them with guidance required making the reference trackable: a thrust-direction slew
+limit and a three-fold bandwidth separation of the endgame lateral laws. Over five navigation
+seeds the LQR reduces the nominal RMS pointing error from \SI{4.03}{\degree} to \SI{1.71}{\degree}
+(PD + shaping \SI{1.91}{\degree}) and the maximum error after the ignition transient from
+\SI{9.1}{\degree} to \SI{2.3}{\degree}, and it is the best controller in every actuator-limited
+and uncertainty case; the baseline crashes in all runs with a \SI{30}{\percent} inertia-model
+error, the LQR is unaffected.
+
+%======================================================================
+\section{Scope, reference and interfaces}\label{sec:scope}
+The landing burn is the assigned phase because it continues the powered-descent guidance of
+Project~3. The scenario \code{p4\_landing} starts the burn higher and faster than the Project~3 pad
+case: \SI{1.5}{\kilo\metre} altitude, \SI{100}{\metre\per\second} down, \SI{300}{\metre} up-range
+with \SI{30}{\metre\per\second} along-track, \SI{32}{\tonne}, upright. The guidance must therefore
+command real, time-varying tilts (up to about \SI{8}{\degree}) over a \SI{30}{\second} burn while
+mass, CG and inertia change. Guidance is ZEM/ZEV (committed $t_f$, \SI{3}{\metre} landing gate);
+SCvx was also tried as the reference generator and rejected (Sec.~\ref{sec:integration}).
+
+Guidance runs at \SI{1}{\hertz} with \SI{50}{\hertz} tracking and outputs a thrust vector and a
+thrust-aligned attitude reference $\bm q_\text{ref}$ (tilt cap \SI{15}{\degree}); the controller
+returns a body torque $\bm\tau$; the allocation maps $\bm\tau$ to gimbal, fins and RCS (blended)
+and the thrust magnitude to throttle. All controllers see only the ESKF estimate; tracking is
+scored against the true state.
+
+%======================================================================
+\section{Vehicle and actuator modeling}\label{sec:model}
+\textbf{Plant (reused).} Full 6-DOF rigid body with Mach-dependent aerodynamics; mass properties
+from a dual-tank model, so CG and inertia follow the propellant. In this burn
+$I_{yy}\approx\SI{3.99e6}{\kilo\gram\metre\squared}$ at \SI{32}{\tonne} and
+\SI{3.81e6}{\kilo\gram\metre\squared} at \SI{28}{\tonne}; the TVC lever arm (CG to gimbal) shrinks
+from \SI{13.0}{\metre} to \SI{12.4}{\metre}. Actuators (\code{plant/actuator=realistic}): single
+gimballed engine with a second-order servo (\SI{6}{\hertz}, $\zeta=0.707$), rate limit
+\SI{20}{\degree\per\second}, deflection limit \SI{8}{\degree}; throttle first-order lag
+\SI{0.25}{\second}, rate limit and deep-throttle floor; fins and cold-gas RCS.
+
+\textbf{Linearized control model (new).} For small angles the pitch and yaw channels of the
+axisymmetric booster decouple; with $\varepsilon$ the pointing error and $\delta$ the gimbal
+deflection,
+\begin{equation}
+  I\,\ddot\varepsilon = T\,\ell\,\sin\delta + \tau_d \approx T\ell\,\delta + \tau_d ,\qquad
+  a_\text{max} = \frac{\delta_\text{max} T \ell}{I}\approx
+  \frac{0.14\cdot\num{4.5e5}\cdot12.7}{\num{3.9e6}}\approx\SI{0.2}{\radian\per\second\squared}
+  \;(\approx\SI{11}{\degree\per\second\squared}),
+\end{equation}
+so the vehicle is a double integrator with a strongly limited input; $\tau_d$ collects
+aerodynamic moments, thrust misalignment and model error. The servo plus one \SI{20}{\milli\second}
+control period is approximated by a first-order lag $\dot a=(u-a)/\tau_a$, $\tau_a=\SI{0.06}{\second}$.
+Normalizing the input as angular acceleration $u=\tau/I(m)$ makes one constant gain valid over the
+whole burn; the torque is rescaled by the inertia at the estimated mass.
+
+%======================================================================
+\section{Control design}\label{sec:control}
+\textbf{Baseline PD (reused).} $\bm\tau=K_p\bm e-K_d(\bm\omega-\bm\omega_\text{ref})$ with
+$K_p=I_\text{wet}\omega_n^2$, $K_d=2\zeta I_\text{wet}\omega_n$, $\omega_n=\SI{1.4}{\radian\per\second}$,
+$\zeta=0.7$ (roll free). Two properties explain its tracking: (i) the error vector is
+$\sin(\theta/2)\,\hat{\bm n}\approx\theta/2$, which halves the designed stiffness (effective
+$\omega_n\approx\SI{1.1}{\radian\per\second}$, overdamped), and (ii) the guidance sends
+$\bm\omega_\text{ref}=\bm 0$, so the damping term opposes the reference rotation and leaves a ramp
+lag $e_\text{ss}\approx(2\zeta/\omega_n)\,\omega_\text{ref}$ --- about \SI{3}{\degree} at the
+\SI{1}{\degree\per\second} reference rate observed in the burn.
+
+\textbf{PD + command shaping (classical improvement).} A prefilter moves a smoothed reference axis
+towards the guidance axis with a critically damped law ($\tau=\SI{0.3}{\second}$) whose angular
+rate and acceleration are limited to \SI{5}{\degree\per\second} and \SI{3}{\degree\per\second\squared}
+(well inside $a_\text{max}$). The controller tracks the shaped axis with the true-angle error,
+uses its rate in the damping term and feeds $I\dot{\bm\omega}_\text{ref}$ forward; $K_p,K_d$ are
+scheduled with $I(m)$. Same $\omega_n,\zeta$ as the baseline, so the comparison isolates the
+improvement.
+
+\textbf{LQR (selected).} Per axis the state is
+$\bm x=[\int\!\varepsilon,\ \varepsilon,\ \dot\varepsilon,\ \tilde a]^\top$ ($\tilde a$: delivered
+minus reference angular acceleration), with
+\begin{equation}
+  \dot{\bm x}=\begin{bmatrix}0&1&0&0\\0&0&1&0\\0&0&0&1\\0&0&0&-1/\tau_a\end{bmatrix}\bm x+
+  \begin{bmatrix}0\\0\\0\\1/\tau_a\end{bmatrix}u,\qquad
+  u=-K\bm x,\quad \bm\tau=I(m)\,(\dot{\bm\omega}_\text{ref}+\bm u).
+\end{equation}
+$K$ minimizes $\int(\bm x^\top Q\bm x+Ru^2)dt$ with $Q=\operatorname{diag}(1,12,2,0)$, $R=1$, giving
+$K=[1.00,\,4.36,\,3.50,\,0.19]$ and closed-loop poles $-0.29$, $-1.48\pm1.12j$ ($\omega_n=1.9$,
+$\zeta=0.8$) and $-16.6$. The integral state rejects constant disturbance torques. The actuator state
+is not measured; the controller propagates its own model from the issued commands, limited to the
+gimbal authority. The integrator is frozen while the command exceeds that authority
+(conditional-integration anti-windup). The command itself is not clipped in the controller: the
+blended allocation adds fin and RCS authority and saturates the actuators; clipping at the
+gimbal-only authority wasted that share and raised the RMS error with a \SI{2}{\degree} gimbal limit
+from \SI{2.23}{\degree} to \SI{3.51}{\degree}. The LQR uses the same reference shaping.
+
+%======================================================================
+\section{Guidance--control integration}\label{sec:integration}
+With realistic actuators the Project~3 guidance produced a reference no controller can follow. In
+the last \SI{9}{\second} ZEM/ZEV switches to lateral velocity nulling ($\tau=\SI{1.5}{\second}$), a
+freeze, and the gate's terminal law ($\tau=\SI{1}{\second}$, \SI{8}{\degree} cap); the commanded tilt
+flipped between \SI{0}{\degree} and \SI{8}{\degree} within half a second. Tighter attitude loops
+answered with large gimbal deflections, whose side force deflected the thrust (thrust-direction
+errors up to \SI{28}{\degree}); the guidance reacted again and the LQR run crashed. The root cause
+is missing bandwidth separation: the endgame lateral loops (\SIrange{0.7}{1}{\radian\per\second}) were
+as fast as the attitude loop. Changes, all optional guidance settings (defaults keep Project~3
+behaviour):
+\begin{itemize}\setlength\itemsep{1pt}
+\item thrust-direction slew limit at the guidance output (\SI{5}{\degree\per\second},
+  \SI{3}{\degree\per\second\squared}), the same prefilter as above, applied for all controllers;
+\item endgame lateral laws three times slower than the attitude loop ($\tau=\SI{3}{\second}$) and a
+  \SI{4}{\degree} terminal tilt cap;
+\item terminal-law lateral authority from the delivered minimum thrust instead of the (small)
+  commanded vertical acceleration; touchdown sink target \SI{1.5}{\metre\per\second}.
+\end{itemize}
+SCvx as reference generator was evaluated and rejected: its zero-order-hold plan switches the
+thrust direction at every \SI{0.9}{\second} node (up to \SI{15}{\degree}), and the committed plan
+with weak lateral feedback turned the smoothing into \SIrange{50}{150}{\metre} landing errors.
+
+%======================================================================
+\section{Tests and metrics}\label{sec:tests}
+Every case is flown with five navigation-noise seeds per controller (90 runs,
+\code{scripts/run\_control\_campaign.py}). Test~1: nominal. Test~2 (actuator-limited): gimbal rate
+limit \num{20}$\to$\SI{5}{\degree\per\second}; deflection limit \num{8}$\to$\SI{2}{\degree}; a more
+demanding reference (slew limit \SI{15}{\degree\per\second}, \SI{12}{\degree\per\second\squared}).
+Test~3 (uncertainty/disturbance): \SI{1.5}{\degree} yaw thrust misalignment (out-of-plane constant
+torque, unknown to the controllers); controllers' inertia model \SI{30}{\percent} too small. Over the
+powered window $[t_0,t_f]$: pointing error $e(t)$ = angle between true body axis and guidance
+reference axis; $e_\text{RMS}=\sqrt{\tfrac{1}{t_f-t_0}\int\|e\|^2dt}$; $e_\text{max}$ (also after
+the first \SI{5}{\second}, since the reference jumps \SI{8}{\degree} at ignition while the vehicle is
+upright); thrust-direction error (commanded vs realized thrust including gimbal deflection);
+saturation fraction $\eta_\text{sat}$ (time at the deflection or rate limit);
+$J_u=\int\|\bm\delta_\text{cmd}\|^2dt$; settling time and overshoot after the ignition step.
+
+%======================================================================
+\section{Results}\label{sec:results}
+\begin{table}[!htbp]\centering\small
+\caption{Comparison (mean of five seeds). Lower is better except where noted.}\label{tab:results}
+\input{report_assets/control_table.tex}
+\end{table}
+
+\reportfigure{control_reference}{Reference and actual state (nominal): guidance tilt
+reference vs actual tilt for the baseline PD and the LQR, and the trajectories.}{fig:ref}
+\reportfigure{control_error}{Tracking error over the burn, baseline vs selected
+controllers: pointing error (controller) and thrust-direction error (what the guidance needs).}{fig:err}
+
+\textbf{Nominal (Table~\ref{tab:results}, Figs.~1--2).} The baseline settles into the
+\SI{3}{\degree} ramp lag during the main burn and diverges to \SI{8}{\degree}--\SI{9}{\degree} in the
+endgame. Command shaping removes the lag (RMS \SI{1.91}{\degree}); the LQR adds a tighter, integral
+loop (RMS \SI{1.71}{\degree}, $-58\,\%$; max after \SI{5}{\second} \SI{2.25}{\degree} vs
+\SI{9.11}{\degree}). The thrust-direction error, which drives the translational motion, falls from
+\SI{4.56}{\degree} to \SI{2.36}{\degree}, and the landing miss from \SI{6.2}{\metre} to
+\SI{2.8}{\metre}. The price is more gimbal activity ($J_u$ doubles, \SI{4.5}{\degree} peak vs
+\SI{3.4}{\degree}); saturation stays below \SI{0.5}{\percent}. The ignition step is unavoidable for
+all controllers (max error \SI{7.8}{\degree}); the shaped controllers settle in about
+\SI{1.7}{\second} with \SIrange{3}{4}{\degree} overshoot.
+
+\reportfigure{control_actuator}{Commanded and realized gimbal deflection (LQR) and the
+realized gimbal rate of all controllers against the \SI{20}{\degree\per\second} limit.}{fig:act}
+
+\textbf{Actuator usage (Fig.~3).} Realized deflections follow the commands with the servo lag;
+the rate reaches the \SI{20}{\degree\per\second} limit only at ignition and at the start of the
+lateral braking (\SI{5}{\second}), so the nominal design is not actuator-bound.
+
+\reportfigure[0.68\textwidth]{control_limits}{Tracking under actuator limitations: gimbal rate
+\SI{5}{\degree\per\second}, deflection \SI{2}{\degree}, faster reference; RMS over five seeds.}{fig:lim}
+\reportfigure{control_uncertainty}{Tracking under a \SI{1.5}{\degree} yaw thrust
+misalignment and a \SI{30}{\percent} inertia-model error; RMS over five seeds.}{fig:unc}
+
+\textbf{Limits and uncertainty (Figs.~4--5).} At \SI{5}{\degree\per\second} the LQR keeps
+\SI{1.81}{\degree} RMS but is rate-saturated \SI{23}{\percent} of the burn (PD + shaping
+\SI{11}{\percent}). With a \SI{2}{\degree} deflection limit the baseline crashes in three of five
+runs, the LQR tracks best (\SI{2.23}{\degree}) and is the only controller with soft landings (two of
+five). The faster reference changes little for the shaped controllers. The out-of-plane
+misalignment raises the baseline error to \SI{4.35}{\degree} (one crash) and the PD + shaping error
+by \SI{12}{\percent}; the LQR integral rejects it completely (\SI{1.73}{\degree}). With the inertia
+model \SI{30}{\percent} too small the baseline's already overdamped loop crashes in all five runs,
+while the LQR (\SI{1.79}{\degree}) is unaffected.
+
+\reportfigure{control_weights}{LQR weighting: scaling $Q$ (with $R=1$) raises the
+equivalent bandwidth $\sqrt{K_e}$ and lowers error and overshoot until $Q\times1$; beyond that only
+saturation and gimbal usage grow.}{fig:w}
+
+\textbf{Weighting (Fig.~6).} Raising $Q$ from $0.01$ to $1$ raises $\sqrt{K_e}$ from 0.8 to
+\SI{2.1}{\radian\per\second}, cuts the RMS error from \SI{2.48}{\degree} to \SI{1.76}{\degree} and the
+overshoot from \SI{6.7}{\degree} to \SI{3.2}{\degree}. Beyond $Q\times1$ the error plateaus (the
+shaped reference and the actuator limit the tracking) while the saturation rises from \num{0.3}
+to \SI{3.8}{\percent} and $J_u$ by \SI{80}{\percent}; the chosen weights sit at this knee. A larger
+$R$ acts like a smaller $Q$. Per call the PD takes \SI{0.04}{\milli\second}, PD + shaping
+\SI{0.52}{\milli\second} and the LQR \SI{0.62}{\milli\second} (Python), far below the
+\SI{20}{\milli\second} control period; the LQR gain is computed once.
+
+%======================================================================
+\section{Technical discussion}\label{sec:discussion}
+\textbf{1. Why this algorithm?} The plant is a double integrator with a severely limited input
+and a slowly varying, known gain ($T\ell/I$). A constant-gain LQR on the inertia-normalized model
+gives a principled, tunable trade-off between error and actuator use (Fig.~6), includes the
+actuator lag in the design and adds integral action for unknown constant torques, at negligible
+cost. Command shaping is the classical improvement that addresses the baseline's actual failure
+mode (a reference without rate, with steps).
+
+\textbf{2. Does it improve on the baseline?} Yes, in every case: \SIrange{49}{60}{\percent} lower RMS
+error, nominal and in all Test~2/3 cases, \SI{75}{\percent} lower maximum error after the ignition
+transient, half the thrust-direction error, and no crashes where the baseline crashes (deflection
+limit, misalignment, inertia error). Most of the gain over the baseline comes from command shaping;
+the LQR adds \SIrange{10}{20}{\percent} and the disturbance rejection.
+
+\textbf{3. How do actuator constraints affect tracking?} The authority
+$a_\text{max}\approx\SI{0.2}{\radian\per\second\squared}$ makes the guidance's raw reference steps
+untrackable; the achievable reference is set by the gimbal rate and deflection, which is why the
+slew limit and the bandwidth separation were necessary at all. Within those limits the tracking
+error barely depends on the rate limit (\num{20}$\to$\SI{5}{\degree\per\second}: +\SI{6}{\percent})
+but saturation rises sharply; a \SI{2}{\degree} deflection limit costs \SI{30}{\percent}. Where the
+controller limits its own command (clipping at the gimbal-only authority) it loses performance the
+allocation could still deliver.
+
+\textbf{4. Sensitivity to modeling errors and disturbances.} Low for the LQR: inertia-model error
+($-30\,\%$) and an out-of-plane misalignment change its RMS error by less than \SI{5}{\percent}
+(integral action, margin from the normalized design). The baseline is sensitive because it relies
+on a steady error to produce torque and is already overdamped; it crashes under both.
+
+\textbf{5. Advantages and limitations.} Advantages: systematic tuning via $Q/R$, actuator lag in
+the model, disturbance rejection, one gain for the whole burn, cheap. Limitations: the linear
+design ignores the gimbal side force (thrust-direction vs attitude coupling) and saturation
+(handled only by anti-windup); under rate saturation it uses the actuator far more than the PD;
+landings remain ``hard'' (\SIrange{2.2}{2.3}{\metre\per\second}) because the touchdown is limited by
+the thrust-magnitude channel (throttle lag, minimum thrust about equal to the weight near the
+ground), which is outside the attitude loop --- a throttle-lag-aware terminal law or a thrust loop
+is the next step.
+
+%======================================================================
+\section{Code and reproduction}\label{sec:code}
+\textbf{Reused:} plant, actuators, ESKF, ZEM/ZEV guidance, allocation, baseline PD
+(\code{src/gnc/control/pd.py}), simulation runners. \textbf{New:}
+\code{src/gnc/control/\{common,pd\_ff,lqr,metrics\}.py}, controller logging
+(\code{src/gnc/stack.py}), guidance integration options (slew limit and terminal-law settings in
+\code{zemzev.py}, \code{terminal.py}, convex guidance), \code{configs/scenario/p4\_landing.yaml},
+\code{configs/experiment/\_project4\_common.yaml}, \code{configs/gnc/control/\{pd\_ff,lqr\}.yaml},
+\code{scripts/run\_control\_campaign.py}, \code{report\_assets/generate\_control.py}, tests
+\code{tests/gnc/test\_control\_p4.py}.
+\begin{verbatim}
+python scripts/run_single.py +experiment=_project4_common gnc/control=lqr   # one run (pd|pd_ff|lqr)
+python scripts/run_control_campaign.py --out results/control_campaign/latest  # 90 runs, ~3 min
+python report_assets/generate_control.py --sweep                          # figures, table, Q/R sweep
+\end{verbatim}
+
+\end{document}
