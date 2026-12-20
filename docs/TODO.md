@@ -108,7 +108,7 @@ Run every case for ZEM/ZEV, LCvx (fixed tf), LCvx (free tf) and SCvx:
 - [x] Assumptions, limitations and data sources.
 - [x] Final question: the most likely failure causes on a real RLV (e.g. ideal-thrust-tracking assumption vs. throttle lag, navigation bias near touchdown, reachability under single-engine T/W, solver infeasibility) and how to redesign the algorithm.
 - [x] Reproduction guide: commands for every figure and table.
-- [x] 12–15 min presentation. → [project3_presentation.md](project3_presentation.md) (pack) and `report_assets/project3_presentation.pptx` (built by `report_assets/build_project3_deck.py`).
+- [x] 12–15 min presentation (files removed from this repository on 2026-12-20).
 
 ### 8. Whole flight and optimization before the landing (stretch)
 - [x] Whole flight with ZEM/ZEV, LCvx and SCvx landings (`project3_l2l_*`, report "Whole flight").

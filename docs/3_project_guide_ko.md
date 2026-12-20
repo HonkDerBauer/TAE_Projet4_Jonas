@@ -757,7 +757,7 @@ native 비중력 힘(발사대 반력 포함)/질량과 관성 각속도를 받�
 각각 10개 seed, 150초 상승 궤적의 세 GNSS 조건에서 각각 5개 seed를 평가한다.
 센서 잡음·초기 정렬·중단에 대한 제한된 평가이며 전체 비행 강건성 인증은 아니다.
 
-최종 보고서는 `report.tex` / `report.pdf`이며 `main.tex`는 별도의 작업 문서다.
+Project 2 보고서는 이 저장소에 포함되어 있지 않다.
 기본 IMU는 100 Hz이고 `nav_dt=0.01`과 일치하는지 검사하며 실행기가 주기를 자동 변경하지 않는다.
 GNSS 이상치, 축척 오차, 센서 편향 random walk와 NIS gate는 명시적으로 설정하는 선택 실험이다.
 `scripts/analyze_navigation.py`는 같은 native IMU 자료와 불확실한 공통 초기화를 사용해

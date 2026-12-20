@@ -248,8 +248,8 @@ The existing update schedule, truth/measurement/estimate records, and error stat
 used by the sensor-based navigation implementation. The reference case continues to use identity
 navigation; its zero estimation error does not validate a sensor-based navigation algorithm.
 
-The final submission document is [`report.tex`](report.tex), compiled to [`report.pdf`](report.pdf).
-`main.tex` is a separate working document; the final report is `report.tex`. The nominal navigation
+The Project 1-3 reports are not part of this repository; the Project 4 report is
+[`project4_report.tex`](project4_report.tex). The nominal navigation
 configuration uses 100 Hz IMU and a 10 ms navigation period, 10 Hz GNSS, and 20 Hz radial
 height aiding. Runners reject inconsistent rates. No GNSS outage/outlier or innovation
 gate is enabled in nominal settings; explicit stress experiments configure them.

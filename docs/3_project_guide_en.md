@@ -779,7 +779,7 @@ is rejected. Mass remains an ideal auxiliary measurement.
 ascent replay. It records raw sensor channels, NEES/NIS diagnostics, and all outcomes.
 These finite experiments do not qualify full-flight robustness or hardware fidelity.
 
-The final report is `report.tex` / `report.pdf`; `main.tex` is a separate working document.
+The Project 2 report is not part of this repository.
 IMU defaults to 100 Hz, and `nav_dt=0.01` is checked rather than silently overridden.
 GNSS outliers, scale factors, bias random walks and NIS gates are optional explicit
 experiments. `scripts/analyze_navigation.py` retains the same-truth comparison and

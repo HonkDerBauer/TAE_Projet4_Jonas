@@ -1,9 +1,9 @@
 # Project 3: Powered-Descent Guidance — Technical Report
 
-Status: 2026-11-29. Scope: [Project 3 brief](../materials/RSLV_GNC_Project3.pdf). Two guidance
+Status: 2026-11-29. Scope: Project 3 brief (course material). Two guidance
 families drive the Falcon 9-class first stage from its **navigation estimate** `x_hat` to a soft,
 pinpoint touchdown: analytical ZEM/ZEV feedback guidance and convex optimization (LCvx, SCvx).
-The results are in [project3_report.tex](../project3_report.tex); this file keeps the
+The final Project 3 report is not part of this repository; this file keeps the
 engineering notes (formulation, derivations, implementation map, reproduction commands).
 
 ---
@@ -252,7 +252,7 @@ nominal case and every navigation case except an ungated GNSS outlier (section 7
 
 ## 6.–10. Results, comparison, limitations, final question
 
-Superseded by the final report, [project3_report.tex](../project3_report.tex) (sections 7–13).
+Superseded by the final Project 3 report (sections 7–13; not part of this repository).
 It uses the 5-seed campaign (792 runs) and the landing gate
 (`src/gnc/guidance/terminal.py`). An earlier single-seed version of these sections overstated
 the nominal soft-landing rates; the seed-0 runs were a lucky draw.
